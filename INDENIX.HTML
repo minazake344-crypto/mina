@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المصنع المتكامل</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.4.0/firebase-app.js'
+        import { getAnalytics } from 'https://www.gstatic.com/firebasejs/10.4.0/firebase-analytics.js'
+        import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore.js'
+        import { getAuth } from 'https://www.gstatic.com/firebasejs/10.4.0/firebase-auth.js'
+        
+        // Your web app's Firebase configuration
+        const appConfig = {
+            apiKey: "AIzaSyCqjriBRFlJh08Yc6ZwCOeoVIE5y62xmVk",
+            authDomain: "mina-4e73c.firebaseapp.com",
+            projectId: "mina-4e73c",
+            storageBucket: "mina-4e73c.firebasestorage.app",
+            messagingSenderId: "738756602020",
+            appId: "1:738756602020:web:edb3f6ac522f983ddb9e31",
+            measurementId: "G-71T33RPZQT"
+        };
+
+        // Initialize Firebase
+        const firebaseApp = initializeApp(appConfig);
+        const firebaseAnalytics = getAnalytics(firebaseApp);
+        const firestore = getFirestore(firebaseApp);
+        const firebaseAuth = getAuth(firebaseApp);
+
+        // Make Firebase services available globally
+        window.firebaseServices = {
+            app: firebaseApp,
+            analytics: firebaseAnalytics,
+            db: firestore,
+            auth: firebaseAuth
+        };
+
+        // Log when Firebase is initialized
+        console.log('Firebase initialized successfully');
+    </script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
+        body {
+            font-family: 'Tajawal', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .container-card {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            padding: 2rem;
+        }
+        .nav-button {
+            border-radius: 0.75rem;
+            transition: all 0.3s;
+        }
+        .nav-button:hover {
+            transform: scale(1.05);
+        }
+        input, select, button {
+            border-radius: 0.75rem;
+        }
+        .page {
+            transition: opacity 0.3s ease-in-out;
+            opacity: 0;
+            display: none;
+        }
+        .page.active {
+            opacity: 1;
+            display: block;
+        }
+        #message-box {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+        .modal {
+            transition: opacity 0.3s ease-in-out;
+            opacity: 0;
+            visibility: hidden;
+        }
+        .modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 transition-colors duration-300">
+    <!-- Main Application Container -->
+    <div id="app" class="flex flex-col min-h-screen p-4 md:p-8">
+        <!-- Header -->
+        <div class="flex justify-between items-center bg-white rounded-xl p-4 shadow-md mb-4">
+            <h1 class="text-2xl font-bold text-gray-800">نظام إدارة مصنع الملابس</h1>
+            <div class="flex items-center space-x-4">
+                <p id="user-id-display" class="text-sm text-gray-600">معرف المستخدم: جاري التحميل...</p>
+            </div>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="flex justify-center flex-wrap gap-2 md:gap-4 p-4 shadow-md rounded-xl bg-white mb-6">
+            <button data-page="dashboard" class="nav-button bg-blue-600 text-white font-bold py-2 px-4">لوحة التحكم</button>
+            <button data-page="cutting" class="nav-button bg-blue-600 text-white font-bold py-2 px-4">القص</button>
+            <button data-page="workshops" class="nav-button bg-blue-600 text-white font-bold py-2 px-4">الورش</button>
+            <button data-page="accounts" class="nav-button bg-blue-600 text-white font-bold py-2 px-4">الحسابات</button>
+            <button data-page="settings" class="nav-button bg-blue-600 text-white font-bold py-2 px-4">الإعدادات</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="container mx-auto flex-grow">
+            <!-- Alert/Message Box -->
+            <div id="message-box" class="hidden p-4 rounded-lg shadow-lg"></div>
+
+            <!-- Dashboard Page -->
+            <section id="dashboard-page" class="page container-card space-y-6 active">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">لوحة التحكم</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="card bg-blue-100 text-blue-800 p-4 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold">إجمالي القطع الجاري قصها</h3>
+                        <p id="total-cutting-pieces" class="text-4xl mt-2 font-extrabold">0</p>
+                    </div>
+                    <div class="card bg-green-100 text-green-800 p-4 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold">إجمالي الورش</h3>
+                        <p id="total-workshops" class="text-4xl mt-2 font-extrabold">0</p>
+                    </div>
+                    <div class="card bg-yellow-100 text-yellow-800 p-4 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold">إجمالي القطع المتبقية</h3>
+                        <p id="remaining-cutting-pieces" class="text-4xl mt-2 font-extrabold">0</p>
+                    </div>
+                    <div class="card bg-purple-100 text-purple-800 p-4 rounded-xl shadow-md">
+                        <h3 class="text-xl font-bold">إجمالي القطع المستلمة</h3>
+                        <p id="total-delivered-pieces" class="text-4xl mt-2 font-extrabold">0</p>
+                    </div>
+                </div>
+                <!-- Dashboard Notifications -->
+                <div id="dashboard-notifications" class="mt-6 p-4 rounded-xl shadow-inner bg-red-50 text-red-800 hidden">
+                    <h3 class="text-xl font-bold mb-2 flex items-center gap-2">
+                        <i class="fas fa-exclamation-triangle text-red-600"></i>
+                        تنبيهات الحسابات
+                    </h3>
+                    <div id="notifications-list" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- Cutting Page -->
+            <section id="cutting-page" class="page container-card">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">صفحة القص</h2>
+                <div class="space-y-4">
+                    <div class="p-6 bg-blue-50 rounded-xl mb-6">
+                        <h3 class="text-2xl font-semibold mb-4 text-blue-800">إضافة قص جديد</h3>
+                        <div class="flex flex-col md:flex-row md:items-end gap-4">
+                            <div class="w-full">
+                                <label for="cutting-total-layers" class="block text-sm font-medium">عدد الراق</label>
+                                <input type="number" id="cutting-total-layers" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="أدخل عدد الراق">
+                            </div>
+                            <div class="w-full">
+                                <label for="cutting-size-name" class="block text-sm font-medium">اسم المقاس</label>
+                                <input type="text" id="cutting-size-name" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="S, M, L">
+                            </div>
+                            <button id="add-cutting-size-btn" class="w-full md:w-auto p-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-all shadow-md">إضافة مقاس</button>
+                        </div>
+                    </div>
+                    <div id="cutting-sizes-list" class="space-y-2 p-4 bg-gray-50 rounded-xl shadow-inner"></div>
+                    <button id="save-cutting-btn" class="w-full p-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all shadow-md">حفظ القص</button>
+                </div>
+                <div class="mt-6 p-4 bg-gray-50 rounded-xl shadow-inner">
+                    <h3 class="text-xl font-bold mb-4">قائمة القص</h3>
+                    <div id="cutting-list-container"></div>
+                </div>
+            </section>
+            
+            <!-- Workshops Page -->
+            <section id="workshops-page" class="page container-card">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">صفحة الورش</h2>
+                <div class="space-y-4">
+                    <div class="p-6 bg-blue-50 rounded-xl mb-6">
+                        <h3 class="text-2xl font-semibold mb-4 text-blue-800">إضافة ورشة جديدة</h3>
+                        <div class="flex flex-col md:flex-row md:items-end gap-4">
+                            <div class="w-full">
+                                <label for="workshop-name" class="block text-sm font-medium">اسم الورشة</label>
+                                <input type="text" id="workshop-name" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="أدخل اسم الورشة">
+                            </div>
+                            <div class="w-full">
+                                <label for="workshop-contact" class="block text-sm font-medium">معلومات الاتصال</label>
+                                <input type="text" id="workshop-contact" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="رقم الهاتف">
+                            </div>
+                            <button id="add-workshop-btn" class="w-full md:w-auto p-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-all shadow-md">إضافة ورشة</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 p-4 bg-gray-50 rounded-xl shadow-inner">
+                    <h3 class="text-xl font-bold mb-4">قائمة الورش</h3>
+                    <div id="workshops-list-container"></div>
+                </div>
+            </section>
+
+            <!-- Accounts Page -->
+            <section id="accounts-page" class="page container-card">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">صفحة الحسابات</h2>
+                <div class="mt-6 p-4 bg-gray-50 rounded-xl shadow-inner">
+                    <h3 class="text-xl font-bold mb-4">قائمة حسابات الورش</h3>
+                    <div id="accounts-list-container"></div>
+                </div>
+            </section>
+
+            <!-- Settings Page -->
+            <section id="settings-page" class="page container-card">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">صفحة الإعدادات</h2>
+                <div class="space-y-6">
+                    <!-- Backup/Restore -->
+                    <div class="p-4 rounded-xl shadow-inner bg-gray-50">
+                        <h3 class="text-xl font-bold mb-2">النسخ الاحتياطي واستعادة البيانات</h3>
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <button id="backup-btn" class="w-full md:w-auto p-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-all shadow-md">نسخ احتياطي</button>
+                            <label class="w-full md:w-auto p-3 bg-yellow-600 hover:bg-yellow-700 text-white font-bold rounded-lg cursor-pointer transition-all shadow-md text-center">
+                                استعادة
+                                <input type="file" id="restore-file" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="price-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50">
+        <div class="container-card w-11/12 md:w-1/2">
+            <h3 class="text-xl font-bold mb-4" id="price-modal-title"></h3>
+            <div class="p-6 bg-blue-50 rounded-xl mb-6">
+                <h2 class="text-2xl font-semibold mb-4 text-blue-800">إضافة مقاس جديد</h2>
+                <div class="flex flex-col sm:flex-row gap-4 items-center">
+                    <input type="text" id="modal-size-name" placeholder="اسم المقاس"
+                           class="w-full sm:w-1/2 p-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
+                    <input type="number" id="modal-size-price" placeholder="السعر"
+                           class="w-full sm:w-1/2 p-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors">
+                    <button id="add-modal-price-btn"
+                            class="w-full sm:w-auto p-3 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition-all shadow-md">
+                        إضافة مقاس
+                    </button>
+                </div>
+            </div>
+            <div id="modal-prices-list" class="space-y-4"></div>
+            <div class="flex justify-end mt-4">
+                <button onclick="closeModal('price-modal')" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">إغلاق</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="assign-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50">
+        <div class="container-card w-11/12 md:w-1/2">
+            <h3 class="text-xl font-bold mb-4">توزيع القص</h3>
+            <div class="mb-4">
+                <label for="assign-workshop-select" class="block text-sm font-medium">اختر ورشة</label>
+                <select id="assign-workshop-select" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"></select>
+            </div>
+            <div class="mb-4">
+                <label for="assign-expected-work-days" class="block text-sm font-medium">عدد أيام العمل للتسليم</label>
+                <input type="number" id="assign-expected-work-days" min="1" max="9" class="p-3 mt-1 block w-full rounded-lg shadow-sm border-2 border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="1-9">
+            </div>
+            <div id="assign-sizes-inputs" class="grid grid-cols-2 gap-4 mb-4"></div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('assign-modal')" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">إلغاء</button>
+                <button id="save-assignment-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">حفظ التوزيع</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tracking-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50">
+        <div class="container-card w-11/12 md:w-2/3 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4">متابعة القطع الموزعة</h3>
+            <div id="tracking-list-container"></div>
+            <div class="flex justify-end mt-4">
+                <button onclick="closeModal('tracking-modal')" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">إغلاق</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="transactions-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50">
+        <div class="container-card w-11/12 md:w-1/2 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="transactions-modal-title"></h3>
+            <div id="transactions-list-container" class="space-y-2"></div>
+            <div class="flex justify-end mt-4">
+                <button onclick="closeModal('transactions-modal')" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="revert-modal" class="modal fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50">
+        <div class="container-card w-11/12 md:w-2/3 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4" id="revert-modal-title"></h3>
+            <div id="revert-list-container"></div>
+            <div class="flex justify-end mt-4">
+                <button onclick="closeModal('revert-modal')" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, query, where, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        function showMessage(message, type = 'info') {
+            const box = document.getElementById('message-box');
+            box.textContent = message;
+            box.className = 'p-4 rounded-lg shadow-lg mb-4 text-center';
+            if (type === 'success') {
+                box.classList.add('bg-green-200', 'text-green-800');
+            } else if (type === 'error') {
+                box.classList.add('bg-red-200', 'text-red-800');
+            } else {
+                box.classList.add('bg-gray-200', 'text-gray-800');
+            }
+            box.style.display = 'block';
+            setTimeout(() => { box.style.display = 'none'; }, 5000);
+        }
+        
+        // Helper function to calculate a future date based on working days
+        function addWorkingDays(startDate, days) {
+            const date = new Date(startDate.getTime());
+            let daysAdded = 0;
+            while (daysAdded < days) {
+                date.setDate(date.getDate() + 1);
+                const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, etc.
+                if (dayOfWeek !== 5 && dayOfWeek !== 6) { // Skip Friday (5) and Saturday (6)
+                    daysAdded++;
+                }
+            }
+            return date;
+        }
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth;
+        let userId = null;
+        let authReady = false;
+
+        if (Object.keys(firebaseConfig).length > 0) {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            async function authAndInit() {
+                try {
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    userId = auth.currentUser.uid;
+                    document.getElementById('user-id-display').textContent = `معرف المستخدم: ${userId}`;
+                    authReady = true;
+                    initListeners();
+                } catch (error) {
+                    console.error("Firebase auth error:", error);
+                    showMessage(`خطأ في المصادقة: ${error.message}`, 'error');
+                }
+            }
+            authAndInit();
+        } else {
+            showMessage("خطأ: لم يتم توفير إعدادات Firebase.", 'error');
+        }
+
+        // --- UI/UX Logic ---
+        const navButtons = document.querySelectorAll('.nav-button');
+        const pages = document.querySelectorAll('.page');
+
+        navButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const targetPage = button.dataset.page;
+                pages.forEach(page => {
+                    if (page.id === `${targetPage}-page`) {
+                        page.classList.add('active');
+                        page.classList.remove('hidden');
+                    } else {
+                        page.classList.remove('active');
+                        page.classList.add('hidden');
+                    }
+                });
+            });
+        });
+
+        window.closeModal = (modalId) => {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('active');
+        };
+
+        // --- Master Data Listeners & View Updates ---
+        let allCuttings = [];
+        let allWorkshops = [];
+        let allAssignments = [];
+        let allTransactions = [];
+        let allPrices = {};
+
+        async function initListeners() {
+            if (!authReady) return;
+
+            // Cutting listener
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/cutting`), (snapshot) => {
+                allCuttings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderCuttings();
+                updateDashboardData();
+            });
+
+            // Workshops listener
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/workshops`), (snapshot) => {
+                allWorkshops = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderWorkshops();
+                updateAllViews();
+            });
+
+            // Assignments listener
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/assignments`), (snapshot) => {
+                allAssignments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                updateAllViews();
+            });
+
+            // Transactions listener
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/transactions`), (snapshot) => {
+                allTransactions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                updateAllViews();
+            });
+        }
+
+        async function updateAllViews() {
+            if (!authReady) return;
+            const accountsData = await calculateAccountsData();
+            renderAccounts(accountsData);
+            renderDashboardNotifications(accountsData);
+            updateDashboardData();
+        }
+
+        async function calculateAccountsData() {
+            const pricePromises = allWorkshops.map(workshop =>
+                getDocs(collection(db, `artifacts/${appId}/users/${userId}/workshops/${workshop.id}/prices`))
+            );
+            const priceSnapshots = await Promise.all(pricePromises);
+            const allWorkshopPrices = {};
+            allWorkshops.forEach((workshop, index) => {
+                allWorkshopPrices[workshop.id] = {};
+                priceSnapshots[index].forEach(priceDoc => {
+                    allWorkshopPrices[workshop.id][priceDoc.data().size_name] = priceDoc.data().price;
+                });
+            });
+
+            const accountsData = new Map();
+
+            allAssignments.forEach(data => {
+                const workshopId = data.workshop_id;
+                if (!accountsData.has(workshopId)) {
+                    accountsData.set(workshopId, { total_due: 0, received: 0, paid: 0, returns: 0, workshopName: allWorkshops.find(w => w.id === workshopId)?.name || 'N/A' });
+                }
+                const account = accountsData.get(workshopId);
+
+                if (data.status === 'Delivered' || data.status === 'Returned') {
+                    let assignmentTotal = 0;
+                    const prices = allWorkshopPrices[workshopId] || {};
+                    for (const size in data.sizes) {
+                        if (prices[size]) {
+                            assignmentTotal += data.sizes[size] * prices[size];
+                        }
+                    }
+                    account.total_due += assignmentTotal;
+                    account.received += data.total_quantity;
+                }
+
+                if (data.status === 'Returned') {
+                    account.returns += data.total_quantity;
+                }
+            });
+
+            allTransactions.forEach(data => {
+                const workshopId = data.workshop_id;
+                if (accountsData.has(workshopId)) {
+                    const account = accountsData.get(workshopId);
+                    if (data.type === 'payment' || data.type === 'delivery_credit') {
+                        account.paid += data.amount;
+                    } else if (data.type === 'deduction') {
+                        account.paid -= data.amount;
+                    }
+                }
+            });
+            return accountsData;
+        }
+
+        // --- Dashboard Data Loading & Notifications ---
+        function updateDashboardData() {
+            if (!authReady) return;
+            let totalPieces = 0;
+            let remainingPieces = 0;
+            let totalDelivered = 0;
+            allCuttings.forEach(data => {
+                if (data.status === 'In Progress') {
+                    totalPieces += data.total_pieces;
+                    remainingPieces += data.remaining_pieces;
+                }
+            });
+            allAssignments.forEach(data => {
+                if(data.status === 'Delivered') {
+                    totalDelivered += data.total_quantity;
+                }
+            });
+
+            document.getElementById('total-cutting-pieces').textContent = totalPieces;
+            document.getElementById('remaining-cutting-pieces').textContent = remainingPieces;
+            document.getElementById('total-workshops').textContent = allWorkshops.length;
+            document.getElementById('total-delivered-pieces').textContent = totalDelivered;
+        }
+        
+        function renderDashboardNotifications(accountsData) {
+            const container = document.getElementById('notifications-list');
+            const notificationsCard = document.getElementById('dashboard-notifications');
+            container.innerHTML = '';
+            let hasNotifications = false;
+
+            accountsData.forEach((account, workshopId) => {
+                const balance = account.total_due - account.paid;
+                if (balance > 0) {
+                    hasNotifications = true;
+                    const item = document.createElement('p');
+                    item.className = 'bg-red-100 text-red-700 p-2 rounded-lg shadow-sm font-semibold';
+                    item.innerHTML = `<i class="fas fa-exclamation-circle ml-2"></i> ورشة ${account.workshopName} لديها رصيد مستحق بقيمة ${balance.toFixed(2)} ج.م`;
+                    container.appendChild(item);
+                }
+            });
+
+            if (hasNotifications) {
+                notificationsCard.classList.remove('hidden');
+            } else {
+                notificationsCard.classList.add('hidden');
+            }
+        }
+
+
+        // --- Cutting Page Logic ---
+        const cuttingTotalLayersInput = document.getElementById('cutting-total-layers');
+        const cuttingSizeNameInput = document.getElementById('cutting-size-name');
+        const addCuttingSizeBtn = document.getElementById('add-cutting-size-btn');
+        const saveCuttingBtn = document.getElementById('save-cutting-btn');
+        const cuttingSizesList = document.getElementById('cutting-sizes-list');
+        const cuttingListContainer = document.getElementById('cutting-list-container');
+        let currentCuttingSizes = [];
+
+        addCuttingSizeBtn.addEventListener('click', () => {
+            const sizeName = cuttingSizeNameInput.value.trim();
+            if (!sizeName) {
+                return showMessage('الرجاء إدخال اسم مقاس.', 'error');
+            }
+            if (currentCuttingSizes.includes(sizeName)) {
+                return showMessage('هذا المقاس موجود بالفعل.', 'error');
+            }
+            currentCuttingSizes.push(sizeName);
+            cuttingSizeNameInput.value = '';
+            renderCuttingSizes();
+        });
+
+        function renderCuttingSizes() {
+            cuttingSizesList.innerHTML = '';
+            currentCuttingSizes.forEach((size, index) => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-2 bg-gray-100 rounded-lg shadow-inner';
+                item.innerHTML = `
+                    <p class="font-bold">${size}</p>
+                    <button class="text-red-500 hover:text-red-700" onclick="window.removeCuttingSize(${index})">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                `;
+                cuttingSizesList.appendChild(item);
+            });
+        }
+        
+        window.removeCuttingSize = (index) => {
+            currentCuttingSizes.splice(index, 1);
+            renderCuttingSizes();
+        }
+
+        saveCuttingBtn.addEventListener('click', async () => {
+            if (!authReady) return;
+            const totalLayers = parseInt(cuttingTotalLayersInput.value, 10);
+            if (isNaN(totalLayers) || totalLayers <= 0 || currentCuttingSizes.length === 0) {
+                return showMessage('الرجاء إدخال عدد الراق وإضافة المقاسات.', 'error');
+            }
+            try {
+                const totalPieces = totalLayers * currentCuttingSizes.length;
+                const sizesWithQuantities = currentCuttingSizes.map(size => ({
+                    size_name: size,
+                    quantity: totalLayers,
+                    received_quantity: 0
+                }));
+
+                const cuttingData = {
+                    total_layers: totalLayers,
+                    total_pieces: totalPieces,
+                    remaining_pieces: totalPieces,
+                    received_pieces: 0,
+                    created_at: new Date(),
+                    finished_at: null,
+                    status: 'In Progress',
+                    sizes: sizesWithQuantities
+                };
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/cutting`), cuttingData);
+                showMessage('تم حفظ القص بنجاح!', 'success');
+                cuttingTotalLayersInput.value = '';
+                cuttingSizeNameInput.value = '';
+                currentCuttingSizes = [];
+                renderCuttingSizes();
+            } catch (error) {
+                console.error("Error saving cutting:", error);
+                showMessage('فشل حفظ القص: ' + error.message, 'error');
+            }
+        });
+
+        function renderCuttings() {
+            cuttingListContainer.innerHTML = '';
+            allCuttings.forEach(doc => {
+                const data = doc;
+                const cuttingId = doc.id;
+                const item = document.createElement('div');
+                item.className = 'p-4 border-2 border-gray-200 rounded-xl mb-4 shadow-md';
+                const sizesHtml = data.sizes.map(size => `<span class="bg-gray-200 px-2 py-1 rounded-full text-sm">${size.size_name}: ${size.quantity} قطعة</span>`).join(' ');
+                
+                const finishedDate = data.finished_at ? data.finished_at.toDate().toLocaleDateString('ar-EG') : 'لم يكتمل بعد';
+                const statusColor = data.status === 'Completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800';
+
+                item.innerHTML = `
+                    <p class="font-bold text-lg mb-2">عدد الراق: ${data.total_layers}</p>
+                    <p class="font-bold text-lg">إجمالي القطع: ${data.total_pieces}</p>
+                    <p class="font-bold text-lg">القطع المستلمة: ${data.received_pieces || 0}</p>
+                    <p class="text-sm text-gray-500">تاريخ الإنشاء: ${data.created_at.toDate().toLocaleString('ar-EG')}</p>
+                    <p class="text-sm text-gray-500">تاريخ إكمال القصة: ${finishedDate}</p>
+                    <p class="text-sm text-gray-500">الحالة: <span class="font-bold ${statusColor} px-2 py-1 rounded-full">${data.status}</span></p>
+                    <p class="text-sm text-gray-500">القطع المتبقية: ${data.remaining_pieces}</p>
+                    <div class="mt-2 flex flex-wrap gap-2">${sizesHtml}</div>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <button onclick="window.showAssignModal('${cuttingId}')" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">توزيع للورشة</button>
+                        <button onclick="window.showRevertModal('${cuttingId}')" class="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">عرض التوزيعات</button>
+                        <button onclick="window.deleteCutting('${cuttingId}')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">حذف</button>
+                    </div>
+                `;
+                cuttingListContainer.appendChild(item);
+            });
+        }
+        
+        window.deleteCutting = async (cuttingId) => {
+            if (!authReady) return;
+            try {
+                const q = query(collection(db, `artifacts/${appId}/users/${userId}/assignments`), where("cutting_id", "==", cuttingId));
+                const querySnapshot = await getDocs(q);
+                const batch = db.batch();
+                querySnapshot.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+
+                await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/cutting`, cuttingId));
+                showMessage('تم حذف القص بنجاح!', 'success');
+            } catch (error) {
+                console.error("Error deleting cutting:", error);
+                showMessage('فشل حذف القص: ' + error.message, 'error');
+            }
+        };
+
+        // --- Workshops Page Logic ---
+        const workshopNameInput = document.getElementById('workshop-name');
+        const workshopContactInput = document.getElementById('workshop-contact');
+        const addWorkshopBtn = document.getElementById('add-workshop-btn');
+        const workshopsListContainer = document.getElementById('workshops-list-container');
+        
+        addWorkshopBtn.addEventListener('click', async () => {
+            if (!authReady) return;
+            const name = workshopNameInput.value.trim();
+            const contact = workshopContactInput.value.trim();
+            if (!name) return showMessage('الرجاء إدخال اسم الورشة.', 'error');
+            try {
+                const docRef = await addDoc(collection(db, `artifacts/${appId}/users/${userId}/workshops`), { name, contact });
+                showMessage('تم إضافة الورشة بنجاح! الآن قم بتعيين أسعار المقاسات لتجنب الأخطاء في الحسابات.', 'success');
+                workshopNameInput.value = '';
+                workshopContactInput.value = '';
+                window.showPriceModal(docRef.id, name);
+            } catch (error) {
+                console.error("Error adding workshop:", error);
+                showMessage('فشل إضافة الورشة: ' + error.message, 'error');
+            }
+        });
+
+        function renderWorkshops() {
+            workshopsListContainer.innerHTML = '';
+            allWorkshops.forEach(doc => {
+                const data = doc;
+                const workshopId = doc.id;
+                const item = document.createElement('div');
+                item.className = 'p-4 border-2 border-gray-200 rounded-xl mb-2 flex justify-between items-center shadow-md';
+                item.innerHTML = `
+                    <div class="space-y-1">
+                        <p class="font-bold text-lg">${data.name}</p>
+                        <p class="text-sm text-gray-500">الاتصال: ${data.contact}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="window.showTrackingModal('${workshopId}', '${data.name}')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">متابعة القطع</button>
+                        <button onclick="window.showPriceModal('${workshopId}', '${data.name}')" class="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">تعديل الأسعار</button>
+                        <button onclick="window.showTransactionsModal('${workshopId}', '${data.name}')" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">سجل الدفعات</button>
+                        <button onclick="window.editWorkshop('${workshopId}', '${data.name}', '${data.contact}')" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">تعديل</button>
+                        <button onclick="window.deleteWorkshop('${workshopId}')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">حذف</button>
+                    </div>
+                `;
+                workshopsListContainer.appendChild(item);
+            });
+        }
+        
+        window.editWorkshop = async (workshopId, name, contact) => {
+             const newName = prompt('تعديل اسم الورشة:', name);
+             const newContact = prompt('تعديل معلومات الاتصال:', contact);
+             if (newName !== null && newName !== '' && newContact !== null) {
+                 try {
+                     await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/workshops`, workshopId), { name: newName, contact: newContact });
+                     showMessage('تم تحديث الورشة بنجاح!', 'success');
+                 } catch (error) {
+                     console.error("Error updating workshop:", error);
+                     showMessage('فشل تحديث الورشة: ' + error.message, 'error');
+                 }
+             }
+        };
+
+        window.deleteWorkshop = async (workshopId) => {
+            if (!authReady) return;
+            try {
+                await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/workshops`, workshopId));
+                showMessage('تم حذف الورشة بنجاح!', 'success');
+            } catch (error) {
+                console.error("Error deleting workshop:", error);
+                showMessage('فشل حذف الورشة: ' + error.message, 'error');
+            }
+        };
+
+        // --- Workshop Price Management Modal ---
+        window.showPriceModal = (workshopId, workshopName) => {
+            if (!authReady) return;
+            const modal = document.getElementById('price-modal');
+            const modalTitle = document.getElementById('price-modal-title');
+            const pricesList = document.getElementById('modal-prices-list');
+            const addPriceBtn = document.getElementById('add-modal-price-btn');
+            const sizeNameInput = document.getElementById('modal-size-name');
+            const sizePriceInput = document.getElementById('modal-size-price');
+
+            modalTitle.textContent = `إدارة أسعار مقاسات ورشة ${workshopName}`;
+            modal.classList.add('active');
+
+            const pricesRef = collection(db, `artifacts/${appId}/users/${userId}/workshops/${workshopId}/prices`);
+            const unsubscribe = onSnapshot(pricesRef, (snapshot) => {
+                pricesList.innerHTML = '';
+                if (snapshot.empty) {
+                    pricesList.innerHTML = `<p class="text-center text-gray-500">لا توجد مقاسات مسجلة بعد.</p>`;
+                }
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center p-4 rounded-lg bg-gray-100 shadow-sm';
+                    item.innerHTML = `
+                        <div class="flex-1">
+                            <p class="font-bold text-lg">${data.size_name}</p>
+                            <p class="text-gray-500 text-sm">${data.price} ج.م</p>
+                        </div>
+                        <button onclick="window.deleteWorkshopPrice('${workshopId}', '${doc.id}')" class="text-red-500 hover:text-red-700 p-2 rounded-full">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    `;
+                    pricesList.appendChild(item);
+                });
+            });
+            
+            addPriceBtn.onclick = async () => {
+                const sizeName = sizeNameInput.value.trim();
+                const price = parseFloat(sizePriceInput.value);
+                if (!sizeName || isNaN(price) || price < 0) {
+                    return showMessage('الرجاء إدخال اسم مقاس وسعر صحيح.', 'error');
+                }
+                try {
+                    const q = query(pricesRef, where("size_name", "==", sizeName));
+                    const querySnapshot = await getDocs(q);
+                    if (!querySnapshot.empty) {
+                        const docToUpdate = querySnapshot.docs[0];
+                        await updateDoc(docToUpdate.ref, { price });
+                    } else {
+                        await addDoc(pricesRef, { size_name: sizeName, price });
+                    }
+                    showMessage('تم حفظ سعر المقاس بنجاح!', 'success');
+                    sizeNameInput.value = '';
+                    sizePriceInput.value = '';
+                } catch (error) {
+                    console.error("Error saving size price:", error);
+                    showMessage('فشل حفظ سعر المقاس: ' + error.message, 'error');
+                }
+            };
+
+            const closeBtn = modal.querySelector('button[onclick*="closeModal"]');
+            closeBtn.onclick = () => {
+                unsubscribe();
+                closeModal('price-modal');
+            };
+        };
+
+        window.deleteWorkshopPrice = async (workshopId, docId) => {
+            if (!authReady) return;
+            try {
+                await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/workshops/${workshopId}/prices`, docId));
+                showMessage('تم حذف السعر بنجاح!', 'success');
+            } catch (error) {
+                console.error("Error deleting size price:", error);
+                showMessage('فشل حذف السعر: ' + error.message, 'error');
+            }
+        };
+
+
+        // --- Assignment & Account Logic ---
+        let cuttingDataToAssign = null;
+        const saveAssignmentBtn = document.getElementById('save-assignment-btn');
+        const assignWorkshopSelect = document.getElementById('assign-workshop-select');
+
+        window.showAssignModal = async (cuttingId) => {
+            if (!authReady) return;
+            const modal = document.getElementById('assign-modal');
+            const assignSizesInputs = document.getElementById('assign-sizes-inputs');
+            
+            try {
+                const workshopsSnap = await getDocs(collection(db, `artifacts/${appId}/users/${userId}/workshops`));
+                assignWorkshopSelect.innerHTML = workshopsSnap.docs.map(doc => `<option value="${doc.id}">${doc.data().name}</option>`).join('');
+                
+                const cuttingSnap = await getDoc(doc(db, `artifacts/${appId}/users/${userId}/cutting`, cuttingId));
+                cuttingDataToAssign = cuttingSnap.data();
+
+                assignSizesInputs.innerHTML = cuttingDataToAssign.sizes.map(size => `
+                    <div>
+                        <label>${size.size_name} (متبقي: ${size.quantity})</label>
+                        <input type="number" data-size="${size.size_name}" max="${size.quantity}" class="assign-quantity p-2 mt-1 block w-full rounded-lg shadow-sm border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" placeholder="الكمية">
+                    </div>
+                `).join('');
+
+                saveAssignmentBtn.onclick = () => saveAssignment(cuttingId);
+                modal.classList.add('active');
+            } catch (error) {
+                console.error("Error preparing assignment modal:", error);
+                showMessage('فشل تحميل بيانات التوزيع: ' + error.message, 'error');
+            }
+        };
+
+        async function saveAssignment(cuttingId) {
+            const workshopId = assignWorkshopSelect.value;
+            const expectedWorkDays = parseInt(document.getElementById('assign-expected-work-days').value, 10);
+            const quantities = {};
+            document.querySelectorAll('.assign-quantity').forEach(input => {
+                const sizeName = input.dataset.size;
+                const quantity = parseInt(input.value, 10);
+                if (quantity > 0) quantities[sizeName] = quantity;
+            });
+
+            if (!workshopId || Object.keys(quantities).length === 0) {
+                return showMessage('الرجاء اختيار ورشة وإدخال الكميات.', 'error');
+            }
+
+            if (isNaN(expectedWorkDays) || expectedWorkDays < 1 || expectedWorkDays > 9) {
+                 return showMessage('الرجاء إدخال عدد أيام عمل صحيح للتسليم (1-9).', 'error');
+            }
+
+            try {
+                const expectedDeliveryDate = addWorkingDays(new Date(), expectedWorkDays);
+
+                await runTransaction(db, async (transaction) => {
+                    const cuttingDocRef = doc(db, `artifacts/${appId}/users/${userId}/cutting`, cuttingId);
+                    const cuttingSnap = await transaction.get(cuttingDocRef);
+                    if (!cuttingSnap.exists()) {
+                        throw new Error("Cutting document does not exist!");
+                    }
+
+                    const cuttingData = cuttingSnap.data();
+                    let totalAssigned = 0;
+                    const newSizes = cuttingData.sizes.map(size => {
+                        const quantityToAssign = quantities[size.size_name] || 0;
+                        if (quantityToAssign > size.quantity) {
+                            throw new Error(`لا يمكن توزيع كمية أكبر من المتبقي لحجم ${size.size_name}.`);
+                        }
+                        totalAssigned += quantityToAssign;
+                        return { ...size, quantity: size.quantity - quantityToAssign };
+                    });
+                    
+                    if (totalAssigned === 0) {
+                        throw new Error('الرجاء إدخال كمية موجبة للتوزيع.');
+                    }
+
+                    await addDoc(collection(db, `artifacts/${appId}/users/${userId}/assignments`), {
+                        cutting_id: cuttingId,
+                        workshop_id: workshopId,
+                        assigned_at: new Date(),
+                        expected_delivery_date: expectedDeliveryDate,
+                        delivered_at: null,
+                        total_quantity: totalAssigned,
+                        sizes: quantities,
+                        received_quantities: {},
+                        status: 'New'
+                    });
+
+                    transaction.update(cuttingDocRef, {
+                        sizes: newSizes,
+                        remaining_pieces: cuttingData.remaining_pieces - totalAssigned
+                    });
+                });
+                showMessage('تم حفظ التوزيع بنجاح!', 'success');
+                closeModal('assign-modal');
+            } catch (error) {
+                console.error("Error saving assignment:", error);
+                showMessage('فشل حفظ التوزيع: ' + (error.message || 'خطأ غير معروف'), 'error');
+            }
+        };
+
+        window.showRevertModal = async (cuttingId) => {
+            if (!authReady) return;
+            const modal = document.getElementById('revert-modal');
+            const title = document.getElementById('revert-modal-title');
+            const list = document.getElementById('revert-list-container');
+            
+            title.textContent = `التوزيعات الخاصة بالقص: ${cuttingId}`;
+            list.innerHTML = `<p class="text-center text-gray-500">جاري التحميل...</p>`;
+
+            try {
+                const q = query(collection(db, `artifacts/${appId}/users/${userId}/assignments`), where("cutting_id", "==", cuttingId));
+                const querySnapshot = await getDocs(q);
+
+                list.innerHTML = '';
+                if (querySnapshot.empty) {
+                    list.innerHTML = `<p class="text-center text-gray-500">لا توجد توزيعات لهذا القص.</p>`;
+                } else {
+                    const workshopPromises = allWorkshops.reduce((acc, w) => {
+                        acc[w.id] = w.name;
+                        return acc;
+                    }, {});
+
+                    querySnapshot.forEach(doc => {
+                        const data = doc.data();
+                        const assignmentId = doc.id;
+                        const workshopName = workshopPromises[data.workshop_id] || 'ورشة غير معروفة';
+                        const sizesHtml = Object.entries(data.sizes).map(([size, quantity]) => `
+                            <span class="bg-gray-200 px-2 py-1 rounded-full text-sm">${size}: ${quantity} قطعة</span>
+                        `).join(' ');
+
+                        const deliveredDate = data.delivered_at ? data.delivered_at.toDate().toLocaleDateString('ar-EG') : 'لم يتم التسليم بعد';
+
+                        const item = document.createElement('div');
+                        item.className = 'p-4 border-2 border-gray-200 rounded-xl mb-4 shadow-md';
+                        item.innerHTML = `
+                            <p class="font-bold text-lg mb-2">ورشة: ${workshopName}</p>
+                            <p class="text-sm text-gray-500">تاريخ التوزيع: ${data.assigned_at.toDate().toLocaleString('ar-EG')}</p>
+                            <p class="text-sm text-gray-500">تاريخ التسليم المتوقع: ${data.expected_delivery_date.toDate().toLocaleDateString('ar-EG')}</p>
+                            <p class="text-sm text-gray-500">تاريخ التسليم الفعلي: ${deliveredDate}</p>
+                            <p class="text-sm text-gray-500">الحالة: <span class="font-bold">${data.status}</span></p>
+                            <div class="mt-2 flex flex-wrap gap-2">${sizesHtml}</div>
+                            <div class="mt-4 flex flex-wrap gap-2">
+                                <button onclick="window.cancelSingleAssignment('${assignmentId}')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">إلغاء التوزيع</button>
+                            </div>
+                        `;
+                        list.appendChild(item);
+                    });
+                }
+            } catch (error) {
+                console.error("Error fetching assignments:", error);
+                list.innerHTML = `<p class="text-center text-red-500">حدث خطأ في تحميل التوزيعات: ${error.message}</p>`;
+            }
+
+            modal.classList.add('active');
+        };
+
+        window.cancelSingleAssignment = async (assignmentId) => {
+            if (!authReady) return;
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const assignmentDocRef = doc(db, `artifacts/${appId}/users/${userId}/assignments`, assignmentId);
+                    const assignmentSnap = await transaction.get(assignmentDocRef);
+                    if (!assignmentSnap.exists()) {
+                        throw new Error("Assignment document does not exist!");
+                    }
+                    const assignmentData = assignmentSnap.data();
+                    const cuttingId = assignmentData.cutting_id;
+                    const cuttingDocRef = doc(db, `artifacts/${appId}/users/${userId}/cutting`, cuttingId);
+                    const cuttingSnap = await transaction.get(cuttingDocRef);
+                    if (!cuttingSnap.exists()) {
+                         transaction.delete(assignmentDocRef);
+                         return;
+                    }
+                    
+                    const cuttingData = cuttingSnap.data();
+                    const assignedSizes = assignmentData.sizes;
+                    let newCuttingSizes = [...cuttingData.sizes];
+                    let totalPiecesToRevert = 0;
+
+                    for (const sizeName in assignedSizes) {
+                        const assignedQuantity = assignedSizes[sizeName];
+                        totalPiecesToRevert += assignedQuantity;
+                        const sizeIndex = newCuttingSizes.findIndex(s => s.size_name === sizeName);
+                        if (sizeIndex !== -1) {
+                            newCuttingSizes[sizeIndex].quantity += assignedQuantity;
+                        } else {
+                            newCuttingSizes.push({ size_name: sizeName, quantity: assignedQuantity, received_quantity: 0 });
+                        }
+                    }
+                    
+                    const totalReceivedInAssignment = Object.values(assignmentData.received_quantities || {}).reduce((acc, val) => acc + val, 0);
+                    const newReceivedPieces = (cuttingData.received_pieces || 0) - totalReceivedInAssignment;
+                    
+                    // Check if the original cutting is now back in progress
+                    const newStatus = cuttingData.status === 'Completed' ? 'In Progress' : cuttingData.status;
+                    const newFinishedAt = cuttingData.status === 'Completed' ? null : cuttingData.finished_at;
+
+                    transaction.update(cuttingDocRef, {
+                        sizes: newCuttingSizes,
+                        remaining_pieces: cuttingData.remaining_pieces + totalPiecesToRevert,
+                        received_pieces: newReceivedPieces >= 0 ? newReceivedPieces : 0,
+                        status: newStatus,
+                        finished_at: newFinishedAt
+                    });
+
+                    transaction.delete(assignmentDocRef);
+                });
+                showMessage('تم إلغاء التوزيع بنجاح!', 'success');
+                closeModal('revert-modal');
+            } catch (error) {
+                console.error("Error canceling assignment:", error);
+                showMessage('فشل إلغاء التوزيع: ' + (error.message || 'خطأ غير معروف'), 'error');
+            }
+        };
+
+
+        // --- Tracking Logic ---
+        window.showTrackingModal = async (workshopId, workshopName) => {
+            if (!authReady) return;
+            const modal = document.getElementById('tracking-modal');
+            const trackingList = document.getElementById('tracking-list-container');
+            const assignedRef = collection(db, `artifacts/${appId}/users/${userId}/assignments`);
+            const q = query(assignedRef, where("workshop_id", "==", workshopId));
+
+            onSnapshot(q, async (snapshot) => {
+                trackingList.innerHTML = `<h3 class="text-xl font-bold mb-4">القطع الموزعة لورشة ${workshopName}</h3>`;
+                if (snapshot.empty) {
+                    trackingList.innerHTML += `<p class="text-center text-gray-500">لا توجد قطع موزعة لهذه الورشة.</p>`;
+                    return;
+                }
+
+                const cuttingIds = snapshot.docs.map(doc => doc.data().cutting_id);
+                const cuttingDataPromises = cuttingIds.map(id => getDoc(doc(db, `artifacts/${appId}/users/${userId}/cutting`, id)));
+                const cuttingDocs = await Promise.all(cuttingDataPromises);
+                const cuttingMap = new Map();
+                cuttingDocs.forEach(d => {
+                    if (d.exists()) {
+                        cuttingMap.set(d.id, d.data());
+                    }
+                });
+
+                snapshot.forEach(assignedDoc => {
+                    const data = assignedDoc.data();
+                    const cutting = cuttingMap.get(data.cutting_id);
+                    if (!cutting) return; // Skip if cutting data not found
+                    
+                    const receivedQuantities = data.received_quantities || {};
+                    const totalAssigned = data.total_quantity;
+                    const totalReceived = Object.values(receivedQuantities).reduce((acc, val) => acc + val, 0);
+                    const totalRemaining = totalAssigned - totalReceived;
+
+                    const expectedDate = data.expected_delivery_date ? data.expected_delivery_date.toDate().toLocaleDateString('ar-EG') : 'غير محدد';
+                    const deliveredDate = data.delivered_at ? data.delivered_at.toDate().toLocaleString('ar-EG') : 'لم يتم التسليم بعد';
+                    
+                    let sizesHtml = '';
+                    for (const [size, quantity] of Object.entries(data.sizes)) {
+                        sizesHtml += `
+                            <div class="flex flex-col sm:flex-row items-center justify-between p-2 bg-gray-100 rounded-lg shadow-sm mb-2">
+                                <span class="font-bold">${size}: ${quantity} قطعة</span>
+                                <div class="flex items-center gap-2 mt-2 sm:mt-0">
+                                    <label class="text-sm">تم استلام:</label>
+                                    <input type="number" value="${receivedQuantities[size] || 0}" 
+                                           data-size="${size}" data-assignment-id="${assignedDoc.id}"
+                                           oninput="window.updateLocalReceived(${assignedDoc.id}, '${size}', '${quantity}')"
+                                           id="received-input-${assignedDoc.id}-${size}"
+                                           class="p-1 border rounded-lg w-16 text-sm"
+                                           max="${quantity}">
+                                    <span class="text-sm font-bold text-gray-600">من ${quantity}</span>
+                                    <button onclick="window.updateReceivedFromButton('${assignedDoc.id}', '${size}', '${data.cutting_id}', '${workshopId}')" class="bg-green-500 hover:bg-green-600 text-white text-sm px-2 py-1 rounded-lg">تحديث</button>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    
+                    const item = document.createElement('div');
+                    item.className = 'p-4 border-2 border-gray-200 rounded-xl mb-4 shadow-md';
+                    item.innerHTML = `
+                        <p class="font-bold text-lg mb-2">توزيع رقم: ${assignedDoc.id}</p>
+                        <p class="text-sm text-gray-500">تاريخ التسليم المتوقع: <span class="font-bold">${expectedDate}</span></p>
+                        <p class="text-sm text-gray-500">تاريخ التسليم الفعلي: <span class="font-bold">${deliveredDate}</span></p>
+                        <p class="font-bold text-md text-blue-600 mt-2">إجمالي القطع الموزعة: ${totalAssigned}</p>
+                        <p class="font-bold text-md text-green-600">إجمالي القطع المستلمة: <span id="total-received-${assignedDoc.id}">${totalReceived}</span></p>
+                        <p class="font-bold text-md text-red-600">إجمالي القطع المتبقية: <span id="total-remaining-${assignedDoc.id}">${totalRemaining}</span></p>
+                        <p class="text-sm text-gray-500">الحالة: <span class="font-bold">${data.status}</span></p>
+                        <div class="space-y-2 mt-4">${sizesHtml}</div>
+                    `;
+                    trackingList.appendChild(item);
+                });
+            });
+            modal.classList.add('active');
+        };
+
+        window.updateLocalReceived = (assignmentId, size, maxQuantity) => {
+            const assignmentDocId = assignmentId instanceof Object ? assignmentId.id : assignmentId;
+            const inputElement = document.getElementById(`received-input-${assignmentDocId}-${size}`);
+            const totalReceivedSpan = document.getElementById(`total-received-${assignmentDocId}`);
+            const totalRemainingSpan = document.getElementById(`total-remaining-${assignmentDocId}`);
+            const newReceived = parseInt(inputElement.value, 10);
+            
+            if (isNaN(newReceived) || newReceived < 0 || newReceived > maxQuantity) {
+                // Keep the existing value or reset to 0 if invalid input
+                inputElement.value = newReceived;
+                return;
+            }
+            
+            const assignment = allAssignments.find(a => a.id === assignmentDocId);
+            if (!assignment) return;
+            
+            const totalAssigned = assignment.total_quantity;
+            let currentTotalReceived = 0;
+            const receivedQuantities = assignment.received_quantities || {};
+            for (const s in assignment.sizes) {
+                if (s === size) {
+                    currentTotalReceived += newReceived;
+                } else {
+                    currentTotalReceived += receivedQuantities[s] || 0;
+                }
+            }
+            
+            totalReceivedSpan.textContent = currentTotalReceived;
+            totalRemainingSpan.textContent = totalAssigned - currentTotalReceived;
+        }
+
+        window.updateReceivedFromButton = async (assignmentId, size, cuttingId, workshopId) => {
+            const inputId = `received-input-${assignmentId}-${size}`;
+            const inputElement = document.getElementById(inputId);
+            if (!inputElement) return showMessage('حدث خطأ فني: لم يتم العثور على حقل الإدخال.', 'error');
+            
+            const received = parseInt(inputElement.value, 10);
+            const max = parseInt(inputElement.max, 10);
+            
+            if (isNaN(received) || received < 0 || received > max) {
+                showMessage(`الرجاء إدخال كمية صحيحة (0-${max}).`, 'error');
+                return;
+            }
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const assignmentDocRef = doc(db, `artifacts/${appId}/users/${userId}/assignments`, assignmentId);
+                    const cuttingDocRef = doc(db, `artifacts/${appId}/users/${userId}/cutting`, cuttingId);
+
+                    const assignmentSnap = await transaction.get(assignmentDocRef);
+                    const cuttingSnap = await transaction.get(cuttingDocRef);
+                    if (!assignmentSnap.exists() || !cuttingSnap.exists()) {
+                        throw "Document not found!";
+                    }
+
+                    const assignmentData = assignmentSnap.data();
+                    const cuttingData = cuttingSnap.data();
+                    const oldReceived = (assignmentData.received_quantities && assignmentData.received_quantities[size]) || 0;
+                    const changeInReceived = received - oldReceived;
+
+                    const newReceivedQuantities = { ...assignmentData.received_quantities, [size]: received };
+                    
+                    const totalAssignedPieces = Object.values(assignmentData.sizes).reduce((acc, val) => acc + val, 0);
+                    const totalReceivedPieces = Object.values(newReceivedQuantities).reduce((acc, val) => acc + val, 0);
+                    
+                    let assignmentStatus = 'In Progress';
+                    let deliveredAt = null;
+                    if (totalReceivedPieces === totalAssignedPieces) {
+                        assignmentStatus = 'Delivered';
+                        deliveredAt = new Date();
+                    } else if (totalReceivedPieces > 0) {
+                        assignmentStatus = 'Partially Received';
+                    }
+
+                    transaction.update(assignmentDocRef, {
+                        received_quantities: newReceivedQuantities,
+                        status: assignmentStatus,
+                        delivered_at: deliveredAt
+                    });
+
+                    const newCuttingReceived = (cuttingData.received_pieces || 0) + changeInReceived;
+                    const newCuttingRemaining = cuttingData.remaining_pieces - changeInReceived;
+
+                    let cuttingStatus = cuttingData.status;
+                    let finishedAt = cuttingData.finished_at;
+                    if (newCuttingRemaining <= 0) {
+                        cuttingStatus = 'Completed';
+                        finishedAt = new Date();
+                    }
+
+                    transaction.update(cuttingDocRef, {
+                        received_pieces: newCuttingReceived >= 0 ? newCuttingReceived : 0,
+                        remaining_pieces: newCuttingRemaining >= 0 ? newCuttingRemaining : 0,
+                        status: cuttingStatus,
+                        finished_at: finishedAt
+                    });
+                    
+                    // Add transaction for delivered pieces only when the assignment status changes to Delivered
+                    if (assignmentStatus === 'Delivered' && assignmentData.status !== 'Delivered') {
+                        const pricesRef = collection(db, `artifacts/${appId}/users/${userId}/workshops/${workshopId}/prices`);
+                        const pricesSnap = await getDocs(pricesRef);
+                        const prices = {};
+                        pricesSnap.forEach(priceDoc => prices[priceDoc.data().size_name] = priceDoc.data().price);
+
+                        let totalValue = 0;
+                        for (const s in assignmentData.sizes) {
+                            if (prices[s]) {
+                                totalValue += assignmentData.sizes[s] * prices[s];
+                            }
+                        }
+
+                        if (totalValue > 0) {
+                            await addDoc(collection(db, `artifacts/${appId}/users/${userId}/transactions`), {
+                                workshop_id: workshopId,
+                                amount: totalValue,
+                                type: 'delivery_credit',
+                                created_at: new Date(),
+                                description: `تسليم كامل لـ ${totalAssignedPieces} قطعة من قص رقم ${cuttingId}`
+                            });
+                        }
+                        showMessage(`تم تسليم كل القطع لهذا التوزيع بنجاح! وتم تسجيل ${totalValue.toFixed(2)} ج.م في حساب الورشة.`, 'success');
+                    } else {
+                        showMessage('تم تحديث الكمية المستلمة بنجاح!', 'success');
+                    }
+                });
+            } catch (error) {
+                console.error("Error updating received quantity:", error);
+                showMessage('فشل تحديث الكمية المستلمة: ' + (error.message || error), 'error');
+            }
+        };
+
+        // --- Accounts Page Logic ---
+        const accountsListContainer = document.getElementById('accounts-list-container');
+        
+        function renderAccounts(accountsData) {
+            accountsListContainer.innerHTML = '';
+            accountsData.forEach((account, workshopId) => {
+                const item = document.createElement('div');
+                item.className = 'p-4 border-2 border-gray-200 rounded-xl mb-4 shadow-md';
+                const balance = account.total_due - account.paid;
+                const balanceClass = balance > 0 ? 'text-red-600' : 'text-green-600';
+                item.innerHTML = `
+                    <h3 class="text-xl font-bold">${account.workshopName}</h3>
+                    <p>إجمالي المستحق: <span class="font-bold">${account.total_due.toFixed(2)} ج.م</span></p>
+                    <p>المدفوع: <span class="font-bold">${account.paid.toFixed(2)} ج.م</span></p>
+                    <p>الرصيد المتبقي: <span class="font-bold ${balanceClass}">${balance.toFixed(2)} ج.م</span></p>
+                    <p>القطع المستلمة: ${account.received}</p>
+                    <p>المرتجعات: ${account.returns}</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <input type="number" id="payment-${workshopId}" class="p-2 rounded-lg border-2 border-gray-300 w-24 text-sm" placeholder="المبلغ">
+                        <button onclick="window.addTransaction('${workshopId}', 'payment')" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">إضافة دفع</button>
+                        <button onclick="window.addTransaction('${workshopId}', 'deduction')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-all shadow-md">إضافة خصم</button>
+                    </div>
+                `;
+                accountsListContainer.appendChild(item);
+            });
+        }
+        
+        window.addTransaction = async (workshopId, type) => {
+            if (!authReady) return;
+            const inputId = `payment-${workshopId}`;
+            const amount = parseFloat(document.getElementById(inputId).value);
+            if (isNaN(amount) || amount <= 0) return showMessage('الرجاء إدخال مبلغ صحيح.', 'error');
+            try {
+                await addDoc(collection(db, `artifacts/${appId}/users/${userId}/transactions`), {
+                    workshop_id: workshopId,
+                    amount: amount,
+                    type: type,
+                    created_at: new Date()
+                });
+                showMessage('تم تسجيل المعاملة بنجاح!', 'success');
+                document.getElementById(inputId).value = '';
+            } catch (error) {
+                console.error("Error adding transaction:", error);
+                showMessage('فشل تسجيل المعاملة: ' + error.message, 'error');
+            }
+        };
+
+        // --- Transactions Modal ---
+        window.showTransactionsModal = async (workshopId, workshopName) => {
+            if (!authReady) return;
+            const modal = document.getElementById('transactions-modal');
+            const title = document.getElementById('transactions-modal-title');
+            const list = document.getElementById('transactions-list-container');
+            
+            title.textContent = `سجل دفعات وخصومات ورشة ${workshopName}`;
+            list.innerHTML = `<p class="text-center text-gray-500">جاري التحميل...</p>`;
+
+            const transactions = allTransactions.filter(t => t.workshop_id === workshopId);
+            list.innerHTML = '';
+            if (transactions.length === 0) {
+                list.innerHTML = `<p class="text-center text-gray-500">لا توجد معاملات مسجلة لهذه الورشة.</p>`;
+            } else {
+                transactions.forEach(t => {
+                    const typeText = t.type === 'payment' ? 'دفع' : t.type === 'deduction' ? 'خصم' : 'تسليم';
+                    const icon = t.type === 'payment' ? '<i class="fas fa-arrow-down text-green-500"></i>' : t.type === 'deduction' ? '<i class="fas fa-arrow-up text-red-500"></i>' : '<i class="fas fa-box-open text-blue-500"></i>';
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center p-3 rounded-lg bg-gray-100 shadow-sm';
+                    item.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            ${icon}
+                            <span class="font-bold">${t.amount.toFixed(2)} ج.م</span>
+                            <span>(${typeText})</span>
+                        </div>
+                        <span class="text-sm text-gray-500">${t.created_at.toDate().toLocaleString('ar-EG')}</span>
+                    `;
+                    list.appendChild(item);
+                });
+            }
+
+            modal.classList.add('active');
+        };
+
+        window.onload = function() {
+            // Initialization is handled by authAndInit
+        }
+    </script>
+</body>
+</html>
